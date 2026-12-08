@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ai.aiwriting.novel.plot.mapper.PlotOutlineIndexTaskMapper">
+    <insert id="schedule">
+        INSERT INTO novel_plot_outline_index_task (outline_id, novel_id, user_id, outline_version, available_at,
+                                                   embedding_provider, embedding_model)
+        VALUES (#{outlineId}, #{novelId}, #{userId}, #{version}, #{availableAt}, #{embedding.provider}, #{embedding.modelName})
+        ON DUPLICATE KEY UPDATE novel_id = #{novelId}, user_id = #{userId}, outline_version = #{version},
+                                embedding_provider = #{embedding.provider}, embedding_model = #{embedding.modelName},
+                                available_at = #{availableAt}, attempt_count = 0, claim_token = NULL
+    </insert>
+
+    <delete id="cancel">
+        DELETE FROM novel_plot_outline_index_task WHERE outline_id = #{outlineId}
+    </delete>
+
+    <sql id="sourceNotTrashed">
+        NOT EXISTS (SELECT 1 FROM novel_plot_outline o JOIN novel n ON n.id = o.novel_id
+                    WHERE o.id = task.outline_id AND o.novel_id = task.novel_id
+                      AND (o.status = 1 OR n.status = 1))
+    </sql>
+
+    <select id="findDue" resultType="com.ai.aiwriting.novel.plot.pojo.po.PlotOutlineIndexTask">
+        SELECT outline_id, novel_id, user_id, outline_version, attempt_count, embedding_provider, embedding_model
+        FROM novel_plot_outline_index_task task
+        WHERE available_at &lt;= #{now}
+          AND embedding_provider IS NOT NULL AND embedding_model IS NOT NULL
+          AND <include refid="sourceNotTrashed"/>
+        ORDER BY available_at, outline_id
+        LIMIT 1
+    </select>
+
+    <!-- 领取后将可执行时间推到租约到期时，进程退出后该任务会重新可见。 -->
+    <update id="claim">
+        UPDATE novel_plot_outline_index_task task
+        SET claim_token = #{token}, available_at = #{leaseUntil}
+        WHERE outline_id = #{task.outlineId} AND outline_version = #{task.outlineVersion}
+          AND available_at &lt;= #{now} AND <include refid="sourceNotTrashed"/>
+    </update>
+
+    <sql id="claimedTask">
+        outline_id = #{task.outlineId} AND outline_version = #{task.outlineVersion} AND claim_token = #{token}
+    </sql>
+
+    <delete id="complete">
+        DELETE FROM novel_plot_outline_index_task WHERE <include refid="claimedTask"/>
+    </delete>
+
+    <update id="retry">
+        UPDATE novel_plot_outline_index_task
+        SET available_at = #{availableAt}, claim_token = NULL, attempt_count = attempt_count + 1
+        WHERE <include refid="claimedTask"/>
+    </update>
+</mapper>

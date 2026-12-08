@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ai.aiwriting.novel.chapter.mapper.ChapterMapper">
+    <resultMap id="chapterResultMap" type="com.ai.aiwriting.novel.chapter.pojo.po.Chapter">
+        <id column="id" property="id"/>
+        <result column="novel_id" property="novelId"/>
+        <result column="title" property="title"/>
+        <result column="volume_id" property="volumeId"/>
+        <result column="word_count" property="wordCount"/>
+        <result column="content" property="content"/>
+        <result column="layout" property="layout" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="sort_order" property="sortOrder"/>
+        <result column="status" property="status"/>
+        <result column="trash_batch_id" property="trashBatchId"/>
+        <result column="revision" property="revision"/>
+        <result column="trashed_at" property="trashedAt"/>
+        <result column="create_at" property="createAt"/>
+        <result column="update_at" property="updateAt"/>
+    </resultMap>
+
+    <sql id="chapterColumns">
+        id, novel_id, title, volume_id, word_count, content, layout, sort_order,
+        status, trash_batch_id, revision, trashed_at, create_at, update_at
+    </sql>
+
+    <select id="selectActiveChapter" resultMap="chapterResultMap">
+        SELECT <include refid="chapterColumns"/>
+        FROM novel_chapter
+        WHERE novel_id = #{novelId} AND id = #{chapterId}
+          AND status = 0 AND trashed_at IS NULL
+    </select>
+
+    <select id="selectActiveChapters" resultMap="chapterResultMap">
+        SELECT <include refid="chapterColumns"/>
+        FROM novel_chapter
+        WHERE novel_id = #{novelId} AND status = 0 AND trashed_at IS NULL
+        ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="selectLastChapter" resultMap="chapterResultMap">
+        SELECT <include refid="chapterColumns"/>
+        FROM novel_chapter
+        WHERE novel_id = #{novelId}
+        ORDER BY sort_order DESC, id DESC
+        LIMIT 1
+    </select>
+
+    <update id="updateContentByRevision">
+        UPDATE novel_chapter
+        SET title = #{chapter.title}, content = #{chapter.content},
+            layout = #{chapter.layout,jdbcType=VARCHAR,typeHandler=com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler},
+            word_count = #{chapter.wordCount}, revision = #{chapter.revision},
+            update_at = #{chapter.updateAt}
+        WHERE id = #{chapter.id} AND novel_id = #{chapter.novelId}
+          AND revision = #{expectedRevision} AND status = 0 AND trashed_at IS NULL
+    </update>
+
+    <update id="detachChaptersFromVolume">
+        UPDATE novel_chapter
+        SET volume_id = NULL, revision = revision + 1
+        WHERE novel_id = #{novelId} AND volume_id = #{volumeId}
+    </update>
+</mapper>

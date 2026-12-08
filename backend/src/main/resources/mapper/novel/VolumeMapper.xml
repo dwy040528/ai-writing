@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ai.aiwriting.novel.chapter.mapper.VolumeMapper">
+    <resultMap id="volumeResultMap" type="com.ai.aiwriting.novel.chapter.pojo.po.Volume">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="novel_id" property="novelId"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="status" property="status"/>
+        <result column="trash_batch_id" property="trashBatchId"/>
+        <result column="total_chapter_count" property="totalChapterCount"/>
+    </resultMap>
+
+    <select id="selectActiveVolumes" resultMap="volumeResultMap">
+        SELECT id, name, novel_id, create_time, update_time, status, trash_batch_id, total_chapter_count
+        FROM novel_volume
+        WHERE novel_id = #{novelId} AND status = 0
+        ORDER BY create_time ASC, id ASC
+    </select>
+</mapper>

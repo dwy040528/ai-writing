@@ -1,0 +1,144 @@
+.workspace.chapter-workspace {
+  --editor-surface: #fafbf8;
+  --editor-panel: #fcfdfb;
+  --editor-border: #e6eae3;
+  --editor-ink: #28352d;
+  --editor-muted: #637367;
+  --editor-placeholder: #7d8a80;
+  --editor-hover: #edf2eb;
+  --editor-active: #537e61;
+  --editor-track: #dbe3da;
+  --editor-switch-thumb: #fff;
+  background: var(--editor-surface);
+}
+@media (prefers-color-scheme: dark) {
+  .workspace.chapter-workspace {
+    --editor-surface: #1c2420;
+    --editor-panel: #232e27;
+    --editor-border: #36463b;
+    --editor-ink: #e3ece4;
+    --editor-muted: #b5c5b7;
+    --editor-placeholder: #a3b4a8;
+    --editor-hover: #33463a;
+    --editor-active: #83ad8c;
+    --editor-track: #53665a;
+    color-scheme: dark;
+  }
+}
+.chapter-workspace .workspace-header, .chapter-workspace .writing-footer {
+  border-color: var(--editor-border);
+  color: var(--editor-muted);
+}
+.chapter-workspace .writing-footer { background: var(--editor-panel); }
+.chapter-workspace .workspace-settings, .chapter-workspace .save-status { color: var(--editor-muted); }
+@media (prefers-color-scheme: dark) {
+  .chapter-workspace :is(.workspace-sidebar, .workspace-collapsed-sidebar) {
+    background: var(--editor-panel);
+    border-color: var(--editor-border);
+  }
+  .chapter-workspace .workspace-novel-heading { border-color: var(--editor-border); }
+  .chapter-workspace :is(.workspace-novel-heading a, .workspace-collapsed-back, .workspace-expand, .workspace-collapse,
+    .volume-item, .volume-chevron, .volume-count, .chapter-item, .workspace-hint, .workspace-empty) { color: var(--editor-muted); }
+  .chapter-workspace :is(.volume-item:hover, .chapter-item:hover, .chapter-item.active, .workspace-collapse:hover, .workspace-expand:hover) {
+    background: var(--editor-hover);
+    color: var(--editor-ink);
+  }
+}
+.chapter-workspace .workspace-settings:hover, .chapter-workspace .workspace-settings[aria-expanded="true"] {
+  color: var(--editor-ink);
+  background: var(--editor-hover);
+}
+.chapter-editor-grid {
+  display: grid;
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr) 0px;
+  transition: grid-template-columns 220ms ease;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.chapter-editor-grid[data-settings-open="true"] { grid-template-columns: minmax(0, 1fr) min(296px, 49%); }
+.chapter-editor-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.chapter-writing-area.writing-area { width: min(100%, var(--editor-width)); }
+.chapter-writing-area.writing-area input, .chapter-body { color: var(--editor-ink); }
+.chapter-writing-area.writing-area input::placeholder { color: var(--editor-placeholder); }
+.chapter-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  font-size: var(--editor-font-size);
+  line-height: var(--editor-line-height);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
+  position: relative;
+  outline: none;
+}
+.chapter-body:focus-visible { outline: none; }
+.chapter-body > div { min-height: 1lh; text-indent: var(--editor-indent); }
+.chapter-body > div[data-unindented] { text-indent: 0; }
+.chapter-body > div + div { margin-block-start: var(--editor-paragraph-gap); }
+.chapter-body[data-empty="true"]::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  inset: 0 auto auto 0;
+  color: var(--editor-placeholder);
+  pointer-events: none;
+}
+.editor-settings-panel {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  transform: translateX(32px);
+  opacity: 0;
+  transition: transform 220ms ease, opacity 150ms ease;
+  color: var(--editor-ink);
+  background: var(--editor-panel);
+}
+.editor-settings-panel[data-open="true"] { opacity: 1; transform: translateX(0); border-inline-start: 1px solid var(--editor-border); }
+.editor-settings-inner { width: min(295px, 49cqw); height: 100%; display: flex; flex-direction: column; }
+.editor-settings-inner > header {
+  display: flex; align-items: center; justify-content: space-between;
+  flex: 0 0 auto; gap: 8px; padding: 10px 16px;
+  border-block-end: 1px solid var(--editor-border);
+}
+.editor-settings-inner > header button {
+  min-width: 32px; min-height: 32px; border-radius: 8px; font-size: 20px; color: var(--editor-muted);
+}
+.editor-settings-inner > header button:hover, .editor-settings-reset:hover { background: var(--editor-hover); color: var(--editor-ink); }
+.editor-settings-scroll { min-height: 0; overflow: auto; padding: 0 16px 16px; overscroll-behavior: contain; }
+.editor-settings-scroll section { padding: 15px 0 9px; }
+.editor-settings-scroll section + section { border-block-start: 1px solid var(--editor-border); }
+.editor-settings-scroll h2 { margin: 0 0 5px; font-size: 13px; font-weight: 600; color: var(--editor-muted); }
+.editor-setting, .editor-setting-custom {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 6px; min-height: 37px; color: var(--editor-ink); font-size: 13px;
+}
+.editor-setting > span { min-width: 0; overflow-wrap: anywhere; }
+.editor-setting select, .editor-setting-number {
+  min-width: 0; flex: 0 1 auto; max-width: 102px; border: 1px solid var(--editor-border);
+  padding: 4px 6px; border-radius: 6px; background: var(--editor-surface); color: var(--editor-ink);
+}
+.editor-setting-number { width: 72px; }
+.editor-setting-custom { justify-content: flex-end; min-height: 30px; color: var(--editor-muted); }
+.editor-setting-switch {
+  appearance: none; display: inline-flex; flex: 0 0 34px; width: 34px; height: 20px;
+  border-radius: 20px; background: var(--editor-track); padding: 3px;
+  align-items: center; cursor: pointer;
+}
+.editor-setting-switch::after {
+  content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--editor-switch-thumb);
+}
+.editor-setting-switch:checked { justify-content: flex-end; background: var(--editor-active); }
+.editor-settings-reset { width: 100%; text-align: start; border-radius: 6px; padding: 8px 0; font-size: 13px; color: var(--editor-muted); }
+.chat-adopt { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-block-start: 10px; }
+.chat-adopt-preview { overflow: auto; max-height: min(40vh, 16rem); white-space: pre-wrap; overflow-wrap: anywhere; margin-block: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .chapter-editor-grid, .editor-settings-panel { transition: none; }
+}
+@media (max-width: 520px) {
+  .chapter-workspace .workspace-header { gap: 2px; padding-inline: 6px; }
+  .chapter-workspace .workspace-settings { padding-inline: 3px; }
+  .chapter-writing-area.writing-area { padding-inline: 12px; }
+  .editor-settings-scroll, .editor-settings-inner > header { padding-inline: 8px; }
+}

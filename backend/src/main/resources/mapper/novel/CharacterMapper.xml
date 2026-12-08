@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ai.aiwriting.novel.plot.mapper.CharacterMapper">
+    <select id="selectSummaries" resultType="com.ai.aiwriting.novel.plot.pojo.po.NovelCharacter">
+        SELECT id, name, gender, age, role_type, `identity`
+        FROM novel_plot_character
+        WHERE novel_id = #{novelId} AND status = 0 AND trashed_at IS NULL
+        <if test="name != null">AND LOCATE(#{name}, name) &gt; 0</if>
+        <if test="roleType != null">AND role_type = #{roleType}</if>
+        ORDER BY sort_order ASC, id ASC
+    </select>
+    <select id="selectActive" resultType="com.ai.aiwriting.novel.plot.pojo.po.NovelCharacter">
+        SELECT id, novel_id, name, gender, age, role_type, `identity`, appearance, personality,
+               background, extra, revision, create_at, update_at
+        FROM novel_plot_character
+        WHERE novel_id = #{novelId} AND id = #{id} AND status = 0 AND trashed_at IS NULL
+    </select>
+    <select id="selectLastSortOrder" resultType="long">
+        SELECT MAX(sort_order) FROM novel_plot_character WHERE novel_id = #{novelId}
+    </select>
+    <select id="selectActivePositions" resultType="com.ai.aiwriting.novel.plot.mapper.CharacterMapper$SortPosition">
+        SELECT id, sort_order FROM novel_plot_character
+        WHERE novel_id = #{novelId} AND status = 0 AND trashed_at IS NULL
+    </select>
+    <update id="updateByRevision">
+        UPDATE novel_plot_character
+        SET name = #{card.name}, gender = #{card.gender,jdbcType=VARCHAR}, age = #{card.age,jdbcType=VARCHAR},
+            role_type = #{card.roleType}, `identity` = #{card.identity,jdbcType=VARCHAR},
+            appearance = #{card.appearance,jdbcType=VARCHAR}, personality = #{card.personality,jdbcType=VARCHAR},
+            background = #{card.background,jdbcType=VARCHAR},
+            <if test="writeExtra">extra = #{card.extra},</if>
+            revision = revision + 1, update_at = #{card.updateAt}
+        WHERE novel_id = #{card.novelId} AND id = #{card.id} AND revision = #{expectedRevision}
+          AND status = 0 AND trashed_at IS NULL
+    </update>
+    <!-- 排序只改变展示顺序，保留人物设定的修订号。 -->
+    <update id="updateSortOrder">
+        UPDATE novel_plot_character
+        SET sort_order = CASE id
+            <foreach collection="positions" item="position">
+                WHEN #{position.id} THEN #{position.sortOrder}
+            </foreach>
+            END,
+            update_at = #{now}
+        WHERE novel_id = #{novelId} AND status = 0 AND trashed_at IS NULL AND id IN
+        <foreach collection="positions" item="position" open="(" separator="," close=")">
+            #{position.id}
+        </foreach>
+    </update>
+</mapper>

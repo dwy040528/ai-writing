@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ai.aiwriting.novel.trash.mapper.TrashMapper">
+    <select id="lockNovel" resultType="com.ai.aiwriting.novel.project.pojo.po.Novel">
+        SELECT * FROM novel WHERE id = #{novelId} AND user_id = #{userId} FOR UPDATE
+    </select>
+    <select id="listNovels" resultType="com.ai.aiwriting.novel.trash.pojo.vo.TrashResource">
+        SELECT n.id, 'novel' AS type, n.name, b.trashed_at
+        FROM novel n JOIN novel_trash_batch b ON b.id = n.trash_batch_id AND b.user_id = n.user_id
+        WHERE n.user_id = #{userId} AND n.status = 1
+        ORDER BY b.trashed_at DESC, b.id DESC
+    </select>
+    <select id="listContents" resultType="com.ai.aiwriting.novel.trash.pojo.vo.TrashResource">
+        SELECT r.id, r.type, r.name, r.parent_id, b.trashed_at
+        FROM (
+            SELECT id, 'volume' AS type, name, NULL AS parent_id, trash_batch_id
+            FROM novel_volume WHERE novel_id = #{novelId} AND status = 1
+            UNION ALL
+            SELECT id, 'chapter', title, volume_id, trash_batch_id
+            FROM novel_chapter WHERE novel_id = #{novelId} AND status = 1
+            UNION ALL
+            SELECT id, 'outline', title, parent_id, trash_batch_id
+            FROM novel_plot_outline WHERE novel_id = #{novelId} AND status = 1
+            UNION ALL
+            SELECT id, 'character', name, NULL, trash_batch_id
+            FROM novel_plot_character WHERE novel_id = #{novelId} AND status = 1
+            UNION ALL
+            SELECT id, 'conversation', title, NULL, trash_batch_id
+            FROM novel_ai_conversation
+            WHERE novel_id = #{novelId} AND user_id = #{userId} AND is_deleted = 1
+        ) r JOIN novel_trash_batch b ON b.id = r.trash_batch_id AND b.user_id = #{userId}
+        JOIN novel n ON n.id = #{novelId} AND n.user_id = #{userId} AND n.status = 0
+        <if test="items != null">
+            WHERE (r.type, r.id) IN
+            <foreach collection="items" item="item" open="(" separator="," close=")">
+                (#{item.type}, #{item.id})
+            </foreach>
+        </if>
+        ORDER BY b.trashed_at DESC, b.id DESC, r.type, r.id
+    </select>
+    <update id="trashNovel">
+        UPDATE novel SET status = 1, trash_batch_id = #{batchId} WHERE id = #{id} AND status = 0
+    </update>
+    <update id="trashVolumes">
+        UPDATE novel_volume SET status = 1, trash_batch_id = #{batchId}
+        WHERE novel_id = #{novelId} AND status = 0
+        <if test="volumeId != null">AND id = #{volumeId}</if>
+    </update>
+    <update id="trashChapters">
+        UPDATE novel_chapter SET status = 1, trash_batch_id = #{batchId}, trashed_at = #{now}, revision = revision + 1
+        WHERE novel_id = #{novelId} AND status = 0
+        <if test="volumeId != null">AND volume_id = #{volumeId}</if>
+        <if test="chapterId != null">AND id = #{chapterId}</if>
+    </update>
+    <update id="trashOutlines">
+        UPDATE novel_plot_outline SET status = 1, trash_batch_id = #{batchId}
+        WHERE novel_id = #{novelId} AND status = 0
+        <if test="outlineId != null">AND id = #{outlineId}</if>
+        <if test="parentId != null">AND parent_id = #{parentId} AND type = 2</if>
+    </update>
+    <update id="pauseOutlineTasks">
+        UPDATE novel_plot_outline_index_task SET claim_token = NULL, available_at = #{now}
+        WHERE novel_id = #{novelId} AND claim_token IS NOT NULL
+          AND outline_id IN (SELECT id FROM novel_plot_outline
+                             WHERE novel_id = #{novelId} AND trash_batch_id = #{batchId})
+    </update>
+    <update id="trashCharacters">
+        UPDATE novel_plot_character
+        SET status = 1, trash_batch_id = #{batchId}, trashed_at = #{now}, update_at = #{now}, revision = revision + 1
+        WHERE novel_id = #{novelId} AND status = 0
+        <if test="characterId != null">AND id = #{characterId}</if>
+    </update>
+    <update id="trashConversations">
+        UPDATE novel_ai_conversation SET is_deleted = 1, trash_batch_id = #{batchId}
+        WHERE novel_id = #{novelId} AND user_id = #{userId} AND is_deleted = 0
+        <if test="conversationId != null">AND id = #{conversationId}</if>
+    </update>
+    <update id="restoreNovel">
+        UPDATE novel SET status = 0, trash_batch_id = NULL WHERE id = #{id} AND status = 1
+    </update>
+    <update id="restoreVolume">
+        UPDATE novel_volume SET status = 0, trash_batch_id = NULL
+        WHERE id = #{id} AND novel_id = #{novelId} AND status = 1
+    </update>
+    <update id="restoreChapter">
+        UPDATE novel_chapter SET status = 0, trash_batch_id = NULL, trashed_at = NULL,
+            volume_id = #{volumeId}, revision = revision + 1
+        WHERE id = #{id} AND novel_id = #{novelId} AND status = 1
+    </update>
+    <update id="restoreOutline">
+        UPDATE novel_plot_outline SET status = 0, trash_batch_id = NULL, parent_id = #{parentId}
+        WHERE id = #{id} AND novel_id = #{novelId} AND status = 1
+    </update>
+    <!-- 还原后仍使用递增的修订号，防止删除前的自动保存请求重新生效。 -->
+    <update id="restoreCharacter">
+        UPDATE novel_plot_character
+        SET status = 0, trash_batch_id = NULL, trashed_at = NULL, update_at = #{now}, revision = revision + 1
+        WHERE id = #{id} AND novel_id = #{novelId} AND status = 1
+    </update>
+    <update id="restoreConversation">
+        UPDATE novel_ai_conversation SET is_deleted = 0, trash_batch_id = NULL
+        WHERE id = #{id} AND novel_id = #{novelId} AND user_id = #{userId} AND is_deleted = 1
+    </update>
+    <select id="activeVolume" resultType="long">
+        SELECT id FROM novel_volume WHERE id = #{id} AND novel_id = #{novelId} AND status = 0
+    </select>
+    <select id="activeOutlineParent" resultType="long">
+        SELECT id FROM novel_plot_outline WHERE id = #{id} AND novel_id = #{novelId} AND status = 0 AND type = 1
+    </select>
+    <update id="recountNovel">
+        UPDATE novel SET total_chapter_count = (SELECT COUNT(*) FROM novel_chapter WHERE novel_id = #{id} AND status = 0),
+            total_word_count = (SELECT COALESCE(SUM(word_count), 0) FROM novel_chapter WHERE novel_id = #{id} AND status = 0),
+            total_volume_count = (SELECT COUNT(*) FROM novel_volume WHERE novel_id = #{id} AND status = 0)
+        WHERE id = #{id}
+    </update>
+    <update id="recountVolumes">
+        UPDATE novel_volume SET total_chapter_count =
+            (SELECT COUNT(*) FROM novel_chapter c WHERE c.volume_id = novel_volume.id AND c.status = 0)
+        WHERE novel_id = #{id}
+    </update>
+    <delete id="purgeCharacters">
+        DELETE FROM novel_plot_character WHERE novel_id = #{novelId} AND status = 1 AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+    <!-- 人物彻底删除只清理它独立产生且已无引用的批次。 -->
+    <delete id="purgeCharacterBatches">
+        DELETE FROM novel_trash_batch
+        WHERE user_id = #{userId} AND root_type = 'character' AND root_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        AND NOT EXISTS (
+            SELECT 1 FROM novel_plot_character WHERE trash_batch_id = novel_trash_batch.id
+        )
+    </delete>
+    <delete id="purgeNovelBatches">
+        DELETE FROM novel_trash_batch WHERE user_id = #{userId} AND (
+            (root_type = 'novel' AND root_id = #{novelId})
+            OR (root_type = 'volume' AND root_id IN (SELECT id FROM novel_volume WHERE novel_id = #{novelId}))
+            OR (root_type = 'chapter' AND root_id IN (SELECT id FROM novel_chapter WHERE novel_id = #{novelId}))
+            OR (root_type = 'outline' AND root_id IN (SELECT id FROM novel_plot_outline WHERE novel_id = #{novelId}))
+            OR (root_type = 'character' AND root_id IN (SELECT id FROM novel_plot_character WHERE novel_id = #{novelId}))
+            OR (root_type = 'conversation' AND root_id IN (SELECT id FROM novel_ai_conversation WHERE novel_id = #{novelId}))
+        )
+    </delete>
+    <delete id="purgeNovelMessages">
+        DELETE FROM novel_ai_message
+        WHERE conversation_id IN (SELECT id FROM novel_ai_conversation WHERE novel_id = #{novelId})
+    </delete>
+    <delete id="purgeNovelConversations">
+        DELETE FROM novel_ai_conversation WHERE novel_id = #{novelId}
+    </delete>
+    <delete id="purgeNovelChapters">
+        DELETE FROM novel_chapter WHERE novel_id = #{novelId}
+    </delete>
+    <delete id="purgeNovelVolumes">
+        DELETE FROM novel_volume WHERE novel_id = #{novelId}
+    </delete>
+    <delete id="purgeNovelOutlineTasks">
+        DELETE FROM novel_plot_outline_index_task WHERE novel_id = #{novelId}
+    </delete>
+    <delete id="purgeNovelOutlines">
+        DELETE FROM novel_plot_outline WHERE novel_id = #{novelId}
+    </delete>
+    <delete id="purgeNovelCharacters">
+        DELETE FROM novel_plot_character WHERE novel_id = #{novelId}
+    </delete>
+    <delete id="purgeNovel">
+        DELETE FROM novel WHERE id = #{novelId} AND user_id = #{userId} AND status = 1
+    </delete>
+</mapper>

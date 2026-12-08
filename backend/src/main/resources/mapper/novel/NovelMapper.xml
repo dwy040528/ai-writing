@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ai.aiwriting.novel.project.mapper.NovelMapper">
+    <resultMap id="novelResultMap" type="com.ai.aiwriting.novel.project.pojo.po.Novel">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="cover_url" property="coverUrl"/>
+        <result column="description" property="description"/>
+        <result column="genre" property="genre"/>
+        <result column="total_word_count" property="totalWordCount"/>
+        <result column="total_chapter_count" property="totalChapterCount"/>
+        <result column="total_volume_count" property="totalVolumeCount"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="status" property="status"/>
+        <result column="trash_batch_id" property="trashBatchId"/>
+        <result column="user_id" property="userId"/>
+    </resultMap>
+
+    <sql id="novelColumns">
+        id, name, cover_url, description, genre, total_word_count, total_chapter_count,
+        total_volume_count, create_time, update_time, status, trash_batch_id, user_id
+    </sql>
+
+    <select id="selectOwnedNovel" resultMap="novelResultMap">
+        SELECT <include refid="novelColumns"/>
+        FROM novel
+        WHERE id = #{novelId} AND user_id = #{userId} AND status = 0
+        <if test="lock">FOR UPDATE</if>
+    </select>
+
+    <select id="selectActiveNovels" resultMap="novelResultMap">
+        SELECT <include refid="novelColumns"/>
+        FROM novel
+        WHERE user_id = #{userId} AND status = 0
+        ORDER BY create_time DESC, id DESC
+    </select>
+</mapper>

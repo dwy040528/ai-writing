@@ -1,0 +1,78 @@
+spring:
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+      continue-on-error: false
+      schema-locations:
+        - classpath:sql/user.sql
+        - classpath:sql/novel.sql
+        - classpath:sql/novel_trash_batch.sql
+        - classpath:sql/novel_volume.sql
+        - classpath:sql/novel_chapter.sql
+        - classpath:sql/novel_chapter_layout_upgrade.sql
+        - classpath:sql/novel_plot_outline.sql
+        - classpath:sql/novel_plot_outline_index_task.sql
+        - classpath:sql/novel_plot_outline_index_task_embedding.sql
+        - classpath:sql/novel_plot_character.sql
+        - classpath:sql/novel_plot_character_upgrade.sql
+        - classpath:sql/novel_ai_conversation.sql
+        - classpath:sql/novel_ai_message.sql
+  application:
+    name: ai_writing
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/writing?useSSL=true&serverTimezone=UTC&useUnicode=true&characterEncoding=utf-8
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: >
+    com.ai.aiwriting.novel.chat.pojo.po,
+    com.ai.aiwriting.novel.chapter.pojo.po,
+    com.ai.aiwriting.novel.plot.pojo.po,
+    com.ai.aiwriting.novel.trash.pojo.po,
+    com.ai.aiwriting.user.pojo.po
+
+app:
+  novel:
+    cover-storage-dir: ${AI_WRITING_COVER_STORAGE_DIR:uploads/novel-covers}
+  ai:
+    providers:
+      deepseek:
+        api-key: ${token_key}
+        base-url: https://api.deepseek.com
+        models:
+          - deepseek-flash
+          - deepseek-v4-pro
+      ollama:
+        base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+        models: ${OLLAMA_EMBEDDING_MODELS:${OLLAMA_EMBEDDING_MODEL:qwen3-embedding:0.6b}}
+    vector:
+      qdrant:
+        base-url: ${QDRANT_BASE_URL:http://localhost:6333}
+        collection: ${QDRANT_COLLECTION:novel_content_chunks}
+        api-key: ${QDRANT_API_KEY:}
+        legacy-embedding:
+          provider: ${QDRANT_LEGACY_EMBEDDING_PROVIDER:ollama}
+          model-name: ${QDRANT_LEGACY_EMBEDDING_MODEL:${OLLAMA_EMBEDDING_MODEL:qwen3-embedding:0.6b}}
+
+# 业务层记录调用结果，避免 SDK 把供应商原始错误正文或协议解析内容写入日志。
+logging:
+  level:
+    io.agentscope.core.model.transport.JdkHttpTransport: 'OFF'
+    io.agentscope.extensions.model.openai.formatter.OpenAIResponseParser: 'OFF'
+    io.agentscope.core.ReActAgent: 'OFF'
+
+security:
+  jwt:
+    # Local development key only; deploy with a unique AI_WRITING_JWT_SECRET value.
+    secret: ${AI_WRITING_JWT_SECRET:ai-writing-local-dev-secret-change-before-production-2026}
+    expiration-ms: ${AI_WRITING_JWT_EXPIRATION_MS:86400000}
+
